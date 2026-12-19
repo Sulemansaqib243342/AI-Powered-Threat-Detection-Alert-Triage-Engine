@@ -1,0 +1,8 @@
+<group name="windows,sysmon,lab,">
+  <rule id="100800" level="10">
+    <if_group>sysmon_event1</if_group>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)sysmon-lab-test</field>
+    <description>Sysmon lab test: process created with marker sysmon-lab-test</description>
+    <mitre><id>T1059</id></mitre>
+  </rule>
+</group>

@@ -1,0 +1,89 @@
+<!-- vercel_rules.xml: Vercel website requests (free Hobby poller). IDs 100600-100630 -->
+<group name="web,vercel,">
+
+  <rule id="100600" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="integration">^vercel$</field>
+    <description>Vercel: $(protocol) $(url) returned $(id)</description>
+  </rule>
+
+  <!-- Attack patterns come first so they win over the plain status rules -->
+  <rule id="100610" level="7">
+    <if_sid>100600</if_sid>
+    <url type="pcre2">(?i)(union(\s|\+|%20|/\*.*?\*/)+select|'(\s|\+|%20)*or(\s|\+|%20)*'?1'?(\s|\+|%20)*=(\s|\+|%20)*'?1|%27(\+|%20)*or(\+|%20)|sleep\(\d+\)|benchmark\()</url>
+    <description>Vercel: SQL injection pattern in URL from $(srcip)</description>
+    <mitre><id>T1190</id></mitre>
+    <group>attack,sql_injection,vercel_bad,</group>
+  </rule>
+
+  <rule id="100611" level="7">
+    <if_sid>100600</if_sid>
+    <url type="pcre2">(?i)(&lt;script|%3cscript|javascript:|onerror\s*=|onload\s*=|%3csvg)</url>
+    <description>Vercel: XSS pattern in URL from $(srcip)</description>
+    <mitre><id>T1190</id></mitre>
+    <group>attack,xss,vercel_bad,</group>
+  </rule>
+
+  <rule id="100612" level="7">
+    <if_sid>100600</if_sid>
+    <url type="pcre2">(?i)(\.\./|\.\.%2f|%2e%2e%2f|%2e%2e/|/etc/passwd|win\.ini)</url>
+    <description>Vercel: path traversal attempt from $(srcip)</description>
+    <mitre><id>T1083</id></mitre>
+    <group>attack,path_traversal,vercel_bad,</group>
+  </rule>
+
+  <rule id="100613" level="6">
+    <if_sid>100600</if_sid>
+    <url type="pcre2">(?i)(/\.env|/\.git/|/wp-login\.php|/wp-admin|/phpmyadmin|/\.aws/|/server-status|/config\.php|\.(bak|sql|zip)$)</url>
+    <description>Vercel: sensitive file probe $(url) from $(srcip)</description>
+    <mitre><id>T1595.003</id></mitre>
+    <group>recon,vercel_bad,</group>
+  </rule>
+
+  <rule id="100614" level="6">
+    <if_sid>100600</if_sid>
+    <field name="user_agent" type="pcre2">(?i)(sqlmap|nikto|nuclei|acunetix|wpscan|dirbuster|gobuster|ffuf|masscan|zgrab)</field>
+    <description>Vercel: scanner user agent from $(srcip)</description>
+    <mitre><id>T1595</id></mitre>
+    <group>recon,vercel_bad,</group>
+  </rule>
+
+  <rule id="100602" level="5">
+    <if_sid>100600</if_sid>
+    <id type="pcre2">^4\d\d$</id>
+    <description>Vercel: client error $(id) on $(url)</description>
+    <group>vercel_bad,</group>
+  </rule>
+
+  <rule id="100603" level="5">
+    <if_sid>100600</if_sid>
+    <id type="pcre2">^5\d\d$</id>
+    <description>Vercel: server error $(id) on $(url)</description>
+    <group>vercel_5xx,</group>
+  </rule>
+
+  <!-- 300 s windows, because the poller delivers in batches every 2 minutes -->
+  <rule id="100620" level="8" frequency="20" timeframe="300">
+    <if_matched_group>vercel_bad</if_matched_group>
+    <same_srcip />
+    <description>Vercel: 20+ suspicious or failed requests from $(srcip) in 5 min</description>
+    <mitre><id>T1595</id></mitre>
+    <group>recon,web_scan,</group>
+  </rule>
+
+  <rule id="100621" level="7" frequency="10" timeframe="300">
+    <if_matched_group>vercel_5xx</if_matched_group>
+    <description>Vercel: 10+ server errors in 5 min</description>
+    <group>availability,</group>
+  </rule>
+
+  <!-- Same IOC list as rule 100201 -->
+  <rule id="100630" level="10">
+    <if_group>vercel</if_group>
+    <list field="srcip" lookup="address_match_key">etc/lists/apt-iocs</list>
+    <description>Vercel: request from IOC-listed IP $(srcip)</description>
+    <mitre><id>T1071</id></mitre>
+    <group>ioc,</group>
+  </rule>
+
+</group>

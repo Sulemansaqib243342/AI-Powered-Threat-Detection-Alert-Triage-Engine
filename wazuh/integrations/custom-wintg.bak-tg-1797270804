@@ -1,0 +1,69 @@
+#!/var/ossec/framework/python/bin/python3
+# Direct Telegram notice for selected Windows agent alerts (lab project, no LLM).
+import json, sys, time, ssl, urllib.request, urllib.parse
+CONF = "/var/ossec/etc/wintg.conf"
+STATE = "/var/ossec/logs/wintg_state.json"
+LOG = "/var/ossec/logs/wintg.log"
+AGENT = "windows-agent"
+FIM_RULES = {"550", "553", "554"}
+FIM_PATH = "c:\\malware-lab-test"
+WINDOW = 600
+
+def log(m):
+    try:
+        with open(LOG, "a") as f:
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S ") + m + "\n")
+    except Exception:
+        pass
+
+def conf():
+    d = {}
+    for line in open(CONF):
+        line = line.strip()
+        if "=" in line and not line.startswith("#"):
+            k, v = line.split("=", 1)
+            d[k.strip()] = v.strip().strip('"').strip("'")
+    return d
+
+def main():
+    a = json.load(open(sys.argv[1]))
+    rule = a.get("rule", {})
+    rid = str(rule.get("id", ""))
+    lvl = int(rule.get("level", 0))
+    if a.get("agent", {}).get("name", "") != AGENT:
+        return
+    path = str(a.get("syscheck", {}).get("path", "")).lower()
+    if rid in FIM_RULES:
+        if not path.startswith(FIM_PATH):
+            return
+    elif lvl < 10:
+        return
+    now = time.time()
+    try:
+        st = json.load(open(STATE))
+    except Exception:
+        st = {}
+    st = {k: v for k, v in st.items() if now - v < WINDOW}
+    if rid in st:
+        log("suppressed rule %s (rate limit)" % rid)
+        return
+    c = conf()
+    lines = ["WINDOWS ALERT (level %d)" % lvl, "Agent: " + AGENT,
+             "Wazuh rule: %s %s" % (rid, str(rule.get("description", ""))[:200])]
+    if path:
+        lines.append("File: " + path[:150])
+    user = a.get("data", {}).get("win", {}).get("eventdata", {}).get("targetUserName")
+    if user:
+        lines.append("User: " + str(user)[:60])
+    lines.append("Route: direct rule alert (no LLM)")
+    body = urllib.parse.urlencode({"chat_id": c["CHAT_ID"], "text": "\n".join(lines),
+                                   "disable_web_page_preview": "true"}).encode()
+    r = urllib.request.urlopen("https://api.telegram.org/bot%s/sendMessage" % c["TOKEN"], data=body, timeout=15, context=ssl.create_default_context(cafile="/etc/ssl/certs/ca-certificates.crt"))
+    log("sent rule %s http %s" % (rid, r.status))
+    st[rid] = now
+    json.dump(st, open(STATE, "w"))
+
+try:
+    main()
+except Exception as e:
+    log("error %s: %s" % (type(e).__name__, str(e)[:120]))

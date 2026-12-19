@@ -1,0 +1,9 @@
+<decoder name="pfsense-nohost">
+  <prematch type="pcre2">,match,(?:block|pass),(?:in|out),4,</prematch>
+</decoder>
+
+<decoder name="pfsense-nohost">
+  <parent>pfsense-nohost</parent>
+  <regex type="pcre2">(\d+),[^,]+,match,(block|pass),(?:in|out),4,(?:[^,]*,){7}([^,]+),(\d+),([^,]+),([^,]+)(?:,(\d+),(\d+))?</regex>
+  <order>id,action,protocol,length,srcip,dstip,srcport,dstport</order>
+</decoder>
