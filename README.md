@@ -109,6 +109,8 @@ docs/figures/     diagrams used in this README
 
 ## Setup
 
+> **Full step-by-step guide with copy-paste commands for a fresh Ubuntu machine: [docs/INSTALL.md](docs/INSTALL.md).** Example env files are in [`config/`](config/). The summary below is the short version.
+
 Tested on Ubuntu with Wazuh 4.14 (all-in-one: manager, indexer, dashboard). Everything runs on free tiers.
 
 ### 1. Prerequisites

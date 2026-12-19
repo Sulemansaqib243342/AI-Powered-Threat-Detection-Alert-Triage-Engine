@@ -1,0 +1,4 @@
+# -> /var/ossec/etc/wintg.conf   (chmod 640, root:wazuh)
+# read by wazuh/integrations/custom-wintg
+TOKEN=
+CHAT_ID=
