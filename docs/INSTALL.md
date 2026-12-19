@@ -50,7 +50,7 @@ cd ~/triage
 
 ```bash
 # packages used by the components (curl is required: the engine sends Telegram through curl)
-sudo apt install -y python3 python3-venv python3-pip python3-dev build-essential cmake curl nodejs npm
+sudo apt install -y python3 python3-venv python3-pip python3-dev build-essential cmake curl xz-utils
 
 # service accounts used by the systemd units
 sudo useradd --system --no-create-home --shell /usr/sbin/nologin aitriage
@@ -67,7 +67,6 @@ sudo chown -R vercelrx:vercelrx /var/log/vercel
 sudo chmod 755 /var/log/vercel && sudo chmod 644 /var/log/vercel/vercel-access.json
 ```
 
-`nodejs`/`npm` are only needed for the Vercel CLI (section 8). Skip them if you do not use the Vercel log source.
 
 ## 4. Wazuh rules, decoders and config
 
@@ -187,11 +186,11 @@ sudo /opt/ai_triage/venv/bin/pip install "llama-cpp-python[server]"    # compile
 Download the model (the lab used **Qwen2.5-Coder-3B-Instruct** as a GGUF file):
 
 ```bash
-sudo /opt/ai_triage/venv/bin/pip install "huggingface_hub[cli]"
-sudo /opt/ai_triage/venv/bin/huggingface-cli download Qwen/Qwen2.5-Coder-3B-Instruct-GGUF \
+sudo /opt/ai_triage/venv/bin/pip install -U huggingface_hub
+sudo /opt/ai_triage/venv/bin/hf download Qwen/Qwen2.5-Coder-3B-Instruct-GGUF \
   qwen2.5-coder-3b-instruct-q4_k_m.gguf --local-dir /opt/ai_triage/models
 ```
-**⚠ not verified from the repo:** the exact repository name, the quantization (`q4_k_m` is an assumption; the repo only says "Qwen2.5-Coder GGUF") and the CLI name. Any chatml-compatible Qwen2.5-Coder-3B GGUF works if you point `MODEL_PATH` at it.
+The official repository `Qwen/Qwen2.5-Coder-3B-Instruct-GGUF` exists. **⚠ not verified:** the exact file name and quantization (`q4_k_m` is an assumption; this repo only says "Qwen2.5-Coder GGUF"). List the files in that repository and adjust the name and `MODEL_PATH` if it differs. Any chatml-compatible Qwen2.5-Coder-3B GGUF works.
 
 ```bash
 sudo cp ~/triage/config/llm-server.env.example /etc/llm-server.env
@@ -263,8 +262,17 @@ Test entries: `sudo python3 /opt/ioc_harvester/ioc_harvester.py --test-ip 203.0.
 
 Only needed if you want your own Vercel-hosted website as a log source (free Hobby plan; its logs are kept about 1 hour, so the poller runs every 2 minutes).
 
+The current Vercel CLI needs **Node.js 22 or newer**, but Ubuntu's `apt` package is older (Node 18 on 24.04). Install Node 22 from nodejs.org into `/usr/local` (the service looks for `vercel` in `/usr/local/bin`):
+
 ```bash
+cd /tmp
+ARCH=$(dpkg --print-architecture | sed 's/amd64/x64/')
+NODE=$(curl -fsS https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt | grep -oE "node-v22[0-9.]+-linux-$ARCH.tar.xz" | head -1)
+curl -fsSO https://nodejs.org/dist/latest-v22.x/$NODE
+sudo tar -xJf $NODE -C /usr/local --strip-components=1 --exclude=CHANGELOG.md --exclude=LICENSE --exclude=README.md
+node --version                                  # v22.x
 sudo npm install -g vercel
+vercel --version
 sudo mkdir -p /var/lib/vercel-poll && sudo chown vercelrx:vercelrx /var/lib/vercel-poll
 sudo cp ~/triage/vercel-poll/vercel_poll.py /opt/vercel-poll/
 
@@ -384,7 +392,7 @@ echo '203.0.113.50 - - [19/Dec/2026:10:00:00 +0000] "GET /login.php?id=1%27%20UN
 ```
 It should end with a rule from the 1001xx range.
 
-**4. Real alert through the whole chain** (203.0.113.50 is a documentation address, safe to use):
+**4. Real alert through the whole chain** (start the engine first: on its very first start it skips alerts that already exist, so only alerts created afterwards are triaged; 203.0.113.50 is a documentation address, safe to use):
 ```bash
 echo '203.0.113.50 - - [19/Dec/2026:10:00:00 +0000] "GET /login.php?id=1%27%20UNION%20SELECT%20user,password%20FROM%20users--%20- HTTP/1.1" 200 512 "-" "sqlmap/1.8"' | sudo tee -a /var/log/apache2/access.log
 ```
