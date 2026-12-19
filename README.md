@@ -85,11 +85,12 @@ ioc-harvester/    ioc_harvester.py     – ThreatFox + OTX → Wazuh CDB list, d
 vercel-poll/      vercel_poll.py       – Vercel request logs → JSON for Wazuh (Hobby plan, outbound only)
 scripts/          patch_*.py, ioc_dedup.py – safe in-place patches (anchor check + backup)
 systemd/          services and timers for all components
-wazuh/            ossec.conf, rules/local_rules.xml, decoders/local_decoder.xml
+wazuh/            ossec.conf (incl. active-response block), rules/*.xml, decoders/*.xml,
+                  integrations/custom-wintg – Telegram alerts for Windows events
 docs/figures/     diagrams used in this README
 ```
 
-### Custom Wazuh rules (in `wazuh/rules/local_rules.xml`)
+### Custom Wazuh rules (in `wazuh/rules/`)
 
 | Rule | Level | Detects |
 |---|---|---|
@@ -102,6 +103,9 @@ docs/figures/     diagrams used in this README
 | 100171 | 13 | Automated SQLi campaign (8+ in 60 s from one IP) |
 | 100200 / 100201 | 12 / 14 | Known malicious domain / traffic from an IOC listed IP |
 | 100500 | 15 | **AI-verified critical attack** (written by the triage engine) |
+| 100600 – 100630 | 3 – 10 | Vercel website events: SQLi / XSS / traversal patterns, sensitive file probes, scanner user agents, error bursts, IOC-listed source (`vercel_rules.xml`) |
+| 100700 – 100702 | 5 / 10 / 3 | pfSense block, **burst of blocks from one source**, pass (`pfsense_local.xml`) |
+| 100800 | 10 | Sysmon process-creation test marker (`windows_local.xml`) |
 
 ## Setup
 
@@ -166,8 +170,11 @@ Replace the `<white_list>` and `<allowed-ips>` entries with the addresses of you
 ### 5. Wazuh rules, decoders and config
 
 ```bash
-sudo cp wazuh/rules/local_rules.xml /var/ossec/etc/rules/
-sudo cp wazuh/decoders/local_decoder.xml /var/ossec/etc/decoders/
+sudo cp wazuh/rules/*.xml /var/ossec/etc/rules/
+sudo cp wazuh/decoders/*.xml /var/ossec/etc/decoders/
+sudo cp wazuh/integrations/custom-wintg /var/ossec/integrations/
+sudo chown root:wazuh /var/ossec/integrations/custom-wintg && sudo chmod 750 /var/ossec/integrations/custom-wintg
+# custom-wintg reads its bot token and chat id from /var/ossec/etc/wintg.conf (TOKEN=..., CHAT_ID=...)
 # merge the needed blocks from wazuh/ossec.conf into /var/ossec/etc/ossec.conf
 sudo /var/ossec/bin/wazuh-analysisd -t && sudo systemctl restart wazuh-manager
 ```
