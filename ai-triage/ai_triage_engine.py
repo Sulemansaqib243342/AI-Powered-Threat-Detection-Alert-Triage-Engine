@@ -175,7 +175,7 @@ def _telegram_send_sync(cfg, text):
                           "disable_web_page_preview": True})
     q = lambda v: v.replace("\\", "\\\\").replace('"', '\\"')
     conf = 'url = "%s"\nheader = "Content-Type: application/json"\ndata = "%s"\n' % (
-        q("https://tg-relay.sulemansaqib34917.workers.dev/bot%s/sendMessage" % cfg.tg_token), q(payload))
+        q("https://api.telegram.org/bot%s/sendMessage" % cfg.tg_token), q(payload))
     for _ in range(3):
         try:
             r = subprocess.run(["curl", "-4", "-sS", "-m", "20", "--connect-timeout", "6", "-K", "-", "-o", "/dev/null",
