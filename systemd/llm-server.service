@@ -1,0 +1,17 @@
+[Unit]
+Description=Local LLM server (llama-cpp-python, Qwen2.5-Coder GGUF)
+After=network.target
+
+[Service]
+LimitMEMLOCK=infinity
+User=aitriage
+Group=aitriage
+EnvironmentFile=/etc/llm-server.env
+ExecStart=/opt/ai_triage/venv/bin/python -m llama_cpp.server --model ${MODEL_PATH} --host 127.0.0.1 --port 8080 --n_ctx 2048 --n_threads ${LLM_THREADS} --chat_format chatml --use_mmap false --use_mlock true
+Restart=always
+RestartSec=15
+TimeoutStartSec=600
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,18 @@
+[Unit]
+Description=AI alert triage engine (Wazuh alerts -> local LLM -> verified log + Telegram)
+After=wazuh-manager.service llm-server.service network-online.target
+Wants=llm-server.service
+
+[Service]
+User=aitriage
+Group=aitriage
+SupplementaryGroups=wazuh
+EnvironmentFile=/etc/ai_triage.env
+ExecStart=/usr/bin/python3 /opt/ai_triage/ai_triage_engine.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

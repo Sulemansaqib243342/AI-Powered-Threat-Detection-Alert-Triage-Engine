@@ -1,0 +1,5 @@
+.env
+*.key
+*.pem
+*.tgz
+*.log

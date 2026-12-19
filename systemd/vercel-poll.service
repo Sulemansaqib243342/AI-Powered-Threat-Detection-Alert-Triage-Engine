@@ -1,0 +1,21 @@
+[Unit]
+Description=Pull Vercel request logs for Wazuh
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vercelrx
+Group=vercelrx
+EnvironmentFile=/etc/vercel-poll.env
+Environment=HOME=/var/lib/vercel-poll
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+StateDirectory=vercel-poll
+ExecStart=/usr/bin/python3 -I /opt/vercel-poll/vercel_poll.py
+ReadWritePaths=/var/log/vercel
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=300M
+TimeoutStartSec=300

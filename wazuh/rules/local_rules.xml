@@ -1,0 +1,188 @@
+<!-- Local rules - Suleman Saqib - Week 2/4 -->
+
+<group name="urlhaus,threat_intel,">
+
+    <rule id="100200" level="12">
+    <if_sid>500101,500102</if_sid>
+    <list field="url" lookup="match_key">etc/lists/urlhaus-domains</list>
+    <description>URLhaus: Known malicious domain queried - $(url)</description>
+    <mitre>
+      <id>T1071</id>
+    </mitre>
+    <group>urlhaus,malicious_domain,</group>
+  </rule>
+
+</group>
+
+<group name="local,">
+
+  <!-- Rule 1: New User Account Created -->
+  <rule id="100001" level="10">
+    <if_sid>5901</if_sid>
+    <description>New user account created on the system.</description>
+    <mitre>
+      <id>T1136</id>
+    </mitre>
+    <group>account_creation,</group>
+  </rule>
+
+  <!-- Rule 2: SSH Brute Force - 5 failures in 2 minutes -->
+  <rule id="100002" level="12" frequency="5" timeframe="120">
+    <if_matched_sid>5710</if_matched_sid>
+    <same_source_ip />
+    <description>SSH Brute Force: Multiple failed logins from same IP.</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>brute_force,</group>
+  </rule>
+
+  <!-- Rule 3: USB Device Inserted on Windows -->
+  <rule id="100003" level="8">
+    <if_sid>60006</if_sid>
+    <field name="win.system.eventID">^2003$</field>
+    <description>USB storage device inserted on Windows endpoint.</description>
+    <mitre>
+      <id>T1200</id>
+    </mitre>
+    <group>usb_detection,</group>
+  </rule>
+
+</group>
+
+<group name="local,syscheck,">
+  <rule id="100100" level="10">
+    <if_sid>554</if_sid>
+    <field name="file" type="pcre2">\.b64$</field>
+    <description>Suspicious Base64-encoded file created (possible data exfiltration staging - T1027)</description>
+    <mitre>
+      <id>T1027</id>
+    </mitre>
+  </rule>
+</group>
+
+<!-- ============================================================
+     AI-Powered Threat Detection Project - Custom Rules
+     100100-100199 : OWASP Top 10 web attacks (DVWA / Apache)
+     100200        : Proactive IOC (APT/malware) match
+     100500        : AI-verified critical alert
+     ============================================================ -->
+
+<group name="local,ioc,apt,threat_intel,">
+
+  <!-- FIRST so IOC match wins over attack rules for the same event -->
+  <rule id="100201" level="14">
+    <if_sid>31100, 31101, 31102, 31103, 31104, 31105, 31106, 31107, 31108</if_sid>
+    <list field="srcip" lookup="address_match_key">etc/lists/apt-iocs</list>
+    <description>PROACTIVE: Traffic from known APT/malware IOC $(srcip) (list: apt-iocs)</description>
+    <mitre>
+      <id>T1071</id>
+    </mitre>
+    <group>ioc_match,apt,</group>
+  </rule>
+
+</group>
+
+<group name="local,owasp_custom,web,attack,">
+
+  <!-- A03: SQL Injection -->
+  <rule id="100110" level="10">
+    <if_sid>31100, 31101, 31103, 31104, 31105, 31106</if_sid>
+    <url type="pcre2">(?i)(?:union(?:\+|%20|\s)+(?:all(?:\+|%20|\s)+)?select|select(?:\+|%20|\s)+.{1,80}?(?:\+|%20|\s)+from|(?:%27|')(?:\+|%20|\s)*(?:or|and)(?:\+|%20|\s)+(?:%27|'|\d)|(?:\+|%20|\s)(?:or|and)(?:\+|%20|\s)+\d+(?:\+|%20|\s)*(?:=|%3d)(?:\+|%20|\s)*\d+|(?:sleep|benchmark|pg_sleep)(?:\(|%28)\d|information_schema|(?:--|%2d%2d)(?:\+|%20|-)|waitfor(?:\+|%20|\s)+delay|xp_cmdshell|load_file(?:\(|%28)|into(?:\+|%20|\s)+(?:out|dump)file)</url>
+    <description>OWASP A03 SQL Injection attempt from $(srcip) on $(url)</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>sql_injection,owasp_a03,</group>
+  </rule>
+
+  <!-- SQLi that returned HTTP 200 (possible success) -->
+  <rule id="100111" level="12">
+    <if_sid>100110</if_sid>
+    <id>^200$</id>
+    <description>OWASP A03 SQL Injection returned HTTP 200 (possible success) from $(srcip)</description>
+    <group>sql_injection,owasp_a03,attack_success,</group>
+  </rule>
+
+  <!-- A03: Cross-Site Scripting -->
+  <rule id="100120" level="10">
+    <if_sid>31100, 31101, 31103, 31104, 31105, 31106</if_sid>
+    <url type="pcre2">(?i)(?:%3C|&lt;)(?:\+|%20|\s|%2F|/)*(?:script|img|svg|iframe|body|input|details|marquee|object|embed)|javascript(?::|%3A)|\bon(?:error|load|mouseover|focus|click|toggle)(?:\+|%20|\s)*(?:=|%3D)|document(?:\.|%2E)cookie|(?:alert|prompt|confirm)(?:\(|%28)</url>
+    <description>OWASP A03 Cross-Site Scripting attempt from $(srcip) on $(url)</description>
+    <mitre>
+      <id>T1059.007</id>
+    </mitre>
+    <group>xss,owasp_a03,</group>
+  </rule>
+
+  <!-- A03: OS Command Injection (BEFORE LFI because payloads often contain /etc/passwd too) -->
+  <rule id="100140" level="12">
+    <if_sid>31100, 31101, 31103, 31104, 31105, 31106</if_sid>
+    <url type="pcre2">(?i)(?:;|%3b|\||%7c|&amp;&amp;|%26%26|`|%60|\$\(|%24%28)(?:\+|%20|\s)*(?:cat|ls|id|whoami|uname|pwd|wget|curl|nc|ncat|bash|sh|ping|nslookup|powershell|cmd|python3?|perl|chmod|rm|echo)\b</url>
+    <description>OWASP A03 OS Command Injection attempt from $(srcip) on $(url)</description>
+    <mitre>
+      <id>T1059</id>
+    </mitre>
+    <group>command_injection,owasp_a03,</group>
+  </rule>
+
+  <!-- A01: Path Traversal / LFI -->
+  <rule id="100130" level="10">
+    <if_sid>31100, 31101, 31103, 31104, 31105, 31106</if_sid>
+    <url type="pcre2">(?i)(?:\.\./|\.\.%2f|%2e%2e(?:/|%2f|%5c)|\.\.%5c|%252e%252e|(?:/|%2f)etc(?:/|%2f)(?:passwd|shadow|hosts|group)|(?:/|%2f)proc(?:/|%2f)self|c(?::|%3a)(?:\\|%5c|/|%2f)windows|boot\.ini|php(?::|%3a)(?:/|%2f){2}(?:filter|input)|(?:file|data|expect|zip|phar)(?::|%3a)(?:/|%2f){2})</url>
+    <description>OWASP A01 Path Traversal / LFI attempt from $(srcip) on $(url)</description>
+    <mitre>
+      <id>T1083</id>
+    </mitre>
+    <group>path_traversal,lfi,owasp_a01,</group>
+  </rule>
+
+  <!-- Remote File Inclusion -->
+  <rule id="100131" level="10">
+    <if_sid>31100, 31101, 31103, 31104, 31105, 31106</if_sid>
+    <url type="pcre2">(?i)=(?:https?|ftp)(?::|%3a)(?:/|%2f){2}</url>
+    <description>OWASP A03 Remote File Inclusion attempt from $(srcip) on $(url)</description>
+    <group>rfi,owasp_a03,</group>
+  </rule>
+
+  <!-- Scanner / tool fingerprint (AFTER attack rules so real attacks win first) -->
+  <rule id="100150" level="6">
+    <if_sid>31100, 31101, 31103, 31104, 31105, 31106</if_sid>
+    <regex type="pcre2">(?i)(?:nikto|sqlmap|wpscan|dirbuster|gobuster|feroxbuster|masscan|acunetix|nessus|zgrab|nuclei|whatweb)</regex>
+    <description>Web scanner / attack tool fingerprint from $(srcip)</description>
+    <mitre>
+      <id>T1595.002</id>
+    </mitre>
+    <group>web_scanner,recon,</group>
+  </rule>
+
+  <!-- Sensitive path probing -->
+  <rule id="100160" level="7">
+    <if_sid>31100, 31101, 31103, 31104, 31105, 31106</if_sid>
+    <url type="pcre2">(?i)(?:/|%2f)(?:phpmyadmin|pma|wp-admin|wp-login\.php|\.git(?:/|%2f)|\.env|\.htaccess|server-status|xmlrpc\.php|config\.inc\.php(?:\.bak|~)?|backup\.(?:zip|sql|tar))</url>
+    <description>Sensitive file / admin path probing from $(srcip) on $(url)</description>
+    <group>recon,sensitive_path,</group>
+  </rule>
+
+  <!-- Correlation: repeated SQLi from one IP (sqlmap behaviour) -->
+  <rule id="100171" level="13" frequency="8" timeframe="60">
+    <if_matched_group>sql_injection</if_matched_group>
+    <same_source_ip />
+    <description>Automated SQL Injection campaign: 8+ SQLi attempts in 60s from $(srcip)</description>
+    <group>sqli_campaign,automated_attack,</group>
+  </rule>
+
+</group>
+
+<group name="local,ai_verified,critical_attack,">
+
+  <!-- Fed by /var/log/ai_verified_attacks.log (JSON lines from ai_triage_engine.py, Phase 4) -->
+  <rule id="100500" level="15">
+    <decoded_as>json</decoded_as>
+    <field name="ai_triage.source">ai_triage_engine</field>
+    <field name="ai_triage.verdict">^TRUE_POSITIVE$</field>
+    <description>AI-VERIFIED CRITICAL ATTACK (score $(ai_triage.score)/10): $(ai_triage.summary)</description>
+    <group>ai_verified,critical,</group>
+  </rule>
+
+</group>

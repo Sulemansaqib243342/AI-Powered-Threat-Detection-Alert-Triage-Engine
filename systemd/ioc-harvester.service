@@ -1,0 +1,11 @@
+[Unit]
+Description=IOC harvester (ThreatFox + AlienVault OTX -> Wazuh CDB list)
+After=network-online.target wazuh-manager.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/ioc_harvester/ioc_harvester.py
+StandardOutput=append:/var/log/ioc_harvester.log
+StandardError=append:/var/log/ioc_harvester.log
+TimeoutStartSec=900
