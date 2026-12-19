@@ -58,7 +58,7 @@ def main():
     lines.append("Route: direct rule alert (no LLM)")
     body = urllib.parse.urlencode({"chat_id": c["CHAT_ID"], "text": "\n".join(lines),
                                    "disable_web_page_preview": "true"}).encode()
-    r = urllib.request.urlopen("https://tg-relay.sulemansaqib34917.workers.dev/bot%s/sendMessage" % c["TOKEN"], data=body, timeout=15, context=ssl.create_default_context(cafile="/etc/ssl/certs/ca-certificates.crt"))
+    r = urllib.request.urlopen("https://api.telegram.org/bot%s/sendMessage" % c["TOKEN"], data=body, timeout=15, context=ssl.create_default_context(cafile="/etc/ssl/certs/ca-certificates.crt"))
     log("sent rule %s http %s" % (rid, r.status))
     st[rid] = now
     json.dump(st, open(STATE, "w"))
