@@ -6,7 +6,7 @@ Wazuh collects logs from a website, a firewall, an IDS and a Windows endpoint. A
 positive, scores its damage potential from 1 to 10, and only sends the critical ones to Telegram.
 Verified attacks are blocked automatically with Wazuh active response.
 
-> Course project for **IT364 L – System and Networks Administration**, BS IT, Air University Islamabad (December 2026).
+> University semester project, built by Suleman Saqib (BS IT, Air University Islamabad, December 2026).
 
 ---
 
