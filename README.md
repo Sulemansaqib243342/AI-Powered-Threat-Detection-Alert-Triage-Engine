@@ -194,7 +194,7 @@ sudo python3 /opt/ioc_harvester/ioc_harvester.py --dry-run                    # 
 
 - Web alerts from DVWA and the live Vercel site are triaged in real time on a CPU-only VM.
 - Scanner noise and rejected probes are archived instead of paged; only verified critical attacks reach Telegram.
-- In the evaluation set the engine classified **8 of 9** sample alerts correctly.
+- On a small held-out synthetic set (30 benign, 9 attack alerts), the hybrid engine flagged **8 of 9 attacks** and **0 of 30 benign alerts** (100% precision, 88.9% recall).
 - Active response was verified end to end: iptables `DROP` on the server and a Windows firewall rule on the endpoint, each removed after 120 seconds.
 
 ## Limitations and future work
